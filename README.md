@@ -4,7 +4,13 @@
 - `src/worker.js`：服务端代理 `/api/gateway`，注入 API Key 后转发到 `https://ai.nbvil.com/api/gateway`
   （上游不支持浏览器跨域，且 API Key 不能暴露在前端，所以必须经过 Worker）
 
-## 部署
+## 一键部署
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/sindricn/geminiapi)
+
+点按钮后登录 Cloudflare，按提示填写 `API_KEY`（运营方发放的 API Key），确认即可。Cloudflare 会在你的 GitHub 账号下复制一份仓库，并自动构建部署；之后往该仓库推送代码会自动重新部署。
+
+## 手动部署
 
 ```bash
 npm i -g wrangler        # 或用 npx wrangler

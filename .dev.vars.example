@@ -1,0 +1,2 @@
+# 运营方发放的 API Key（部署时会提示填写，作为加密 Secret 保存）
+API_KEY=
