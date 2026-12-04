@@ -1,6 +1,8 @@
 name = "gemini-recharge"
 main = "src/worker.js"
 compatibility_date = "2025-09-01"
+# 保留在 Cloudflare 后台手动添加的变量，避免每次从 GitHub 构建部署时被清掉
+keep_vars = true
 
 # 静态页面（public/index.html）由 Workers Static Assets 提供
 [assets]

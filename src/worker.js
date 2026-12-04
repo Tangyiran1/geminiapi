@@ -27,7 +27,12 @@ const fail = (message, status = 400) => json({ success: false, message }, status
 
 async function handleGateway(request, env) {
   if (request.method !== "POST") return fail("Method Not Allowed", 405);
-  if (!env.API_KEY) return fail("服务未配置 API_KEY，请联系管理员", 500);
+  const apiKey = typeof env.API_KEY === "string" ? env.API_KEY.trim() : "";
+  if (!apiKey) {
+    // 只列出变量名（不含值），方便排查变量是否加在了正确的位置
+    const names = Object.keys(env).filter((k) => k !== "ASSETS").join(", ") || "无";
+    return fail(`服务未配置 API_KEY，请联系管理员（当前可见变量：${names}）`, 500);
+  }
 
   // 只接受同源请求，防止别的网站借用本代理
   const origin = request.headers.get("origin");
@@ -74,7 +79,7 @@ async function handleGateway(request, env) {
       method: "POST",
       headers: {
         "content-type": "application/json",
-        authorization: `Bearer ${env.API_KEY}`,
+        authorization: `Bearer ${apiKey}`,
       },
       body: JSON.stringify(out),
     });
