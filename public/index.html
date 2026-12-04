@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gemini 自助充值</title>
+<style>
+:root{
+  --bg:#f5f6f8;--card:#fff;--text:#1d1f24;--muted:#6b7280;--line:#e5e7eb;
+  --primary:#3b6cf6;--primary-ink:#fff;--ok:#16a34a;--warn:#d97706;--err:#dc2626;--chip:#f1f3f7;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f1115;--card:#181b21;--text:#e7e9ee;--muted:#9aa1ad;--line:#2a2e37;
+  --primary:#6d8eff;--primary-ink:#0b0d12;--ok:#4ade80;--warn:#fbbf24;--err:#f87171;--chip:#222631;
+}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.wrap{max-width:640px;margin:0 auto;padding:32px 16px 64px}
+h1{font-size:22px;margin:0 0 4px}
+.sub{color:var(--muted);margin:0 0 24px;font-size:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:20px;margin-bottom:16px}
+.card h2{font-size:16px;margin:0 0 14px;display:flex;align-items:center;gap:8px}
+.step{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--primary);color:var(--primary-ink);font-size:12px;font-weight:600}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 6px}
+input,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--text);font:inherit;outline:none}
+input:focus,textarea:focus{border-color:var(--primary)}
+textarea{resize:vertical;min-height:64px;font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.row{display:flex;gap:8px}
+.row input{flex:1}
+button{border:0;border-radius:10px;padding:10px 16px;font:inherit;font-weight:600;cursor:pointer;background:var(--primary);color:var(--primary-ink);white-space:nowrap}
+button.ghost{background:var(--chip);color:var(--text)}
+button.danger{background:transparent;color:var(--err);border:1px solid var(--err);padding:6px 12px;font-size:13px}
+button:disabled{opacity:.5;cursor:not-allowed}
+.full{width:100%;margin-top:16px}
+.balance{display:flex;gap:12px;margin-top:14px}
+.stat{flex:1;background:var(--chip);border-radius:10px;padding:10px 12px}
+.stat b{display:block;font-size:22px}
+.stat span{font-size:12px;color:var(--muted)}
+.hint{font-size:12px;color:var(--muted);margin-top:6px}
+.notice{font-size:13px;background:var(--chip);border-radius:10px;padding:10px 12px;color:var(--muted);margin-top:14px}
+.msg{margin-top:12px;font-size:14px;padding:10px 12px;border-radius:10px;display:none}
+.msg.show{display:block}
+.msg.err{background:color-mix(in srgb,var(--err) 12%,transparent);color:var(--err)}
+.msg.ok{background:color-mix(in srgb,var(--ok) 12%,transparent);color:var(--ok)}
+.task{border:1px solid var(--line);border-radius:10px;padding:12px;margin-top:10px}
+.task-top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.tid{font-family:ui-monospace,Menlo,monospace;font-size:13px}
+.badge{font-size:12px;font-weight:600;padding:2px 10px;border-radius:999px;background:var(--chip)}
+.s-Pending{color:var(--warn)}.s-Running{color:var(--primary)}.s-Success{color:var(--ok)}
+.s-Failed,.s-Stopped,.s-Cancelled,.s-Canceled,.s-Replaced{color:var(--err)}
+.task .meta{font-size:12px;color:var(--muted);margin-top:6px}
+.task .tmsg{font-size:13px;margin-top:6px;word-break:break-all}
+.empty{color:var(--muted);font-size:14px;text-align:center;padding:12px}
+.hidden{display:none}
+.spin{display:inline-block;width:12px;height:12px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:r .8s linear infinite;vertical-align:-2px}
+@keyframes r{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Gemini 自助充值</h1>
+  <p class="sub">输入卡密 → 填写 Google 账号 → 提交开通 3 个月 Gemini 订阅（每次消耗 1 点）</p>
+
+  <!-- 1. 卡密 -->
+  <div class="card">
+    <h2><span class="step">1</span>验证卡密</h2>
+    <div class="row">
+      <input id="cdkey" placeholder="GMA-XXXXXXXX" autocomplete="off" spellcheck="false">
+      <button id="btnCheck">查询</button>
+    </div>
+    <div class="hint">卡密区分大小写，等同余额，请勿泄露。</div>
+    <div id="balanceBox" class="balance hidden">
+      <div class="stat"><b id="remain">-</b><span>剩余点数</span></div>
+      <div class="stat"><b id="total">-</b><span>总点数</span></div>
+    </div>
+    <div id="msg1" class="msg"></div>
+  </div>
+
+  <!-- 2. 提交 -->
+  <div class="card">
+    <h2><span class="step">2</span>填写 Google 账号</h2>
+    <form id="form" autocomplete="off">
+      <label for="email">Google 邮箱</label>
+      <input id="email" type="email" maxlength="254" placeholder="example@gmail.com" required>
+      <label for="password">密码</label>
+      <input id="password" type="password" maxlength="256" required>
+      <label for="twofa">2FA 密钥 / 备用码</label>
+      <textarea id="twofa" placeholder="TOTP 密钥（Base32，≥16 位），或至少 3 组 8 位备用码，用英文逗号分隔" required></textarea>
+      <div class="hint">示例：JBSWY3DPEHPK3PXP 或 12345678,23456789,34567890</div>
+      <div class="notice">账号信息仅通过本站服务端转发给开通服务，不会保存在本站。开通完成后建议修改密码并重新生成 2FA。</div>
+      <button id="btnSubmit" class="full" type="submit">提交开通（消耗 1 点）</button>
+    </form>
+    <div id="msg2" class="msg"></div>
+  </div>
+
+  <!-- 3. 任务 -->
+  <div class="card">
+    <h2><span class="step">3</span>任务进度
+      <button id="btnRefresh" class="ghost" style="margin-left:auto;padding:6px 12px;font-size:13px">刷新</button>
+    </h2>
+    <div id="tasks"><div class="empty">查询卡密后显示最近任务</div></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var STATUS_TEXT = {
+    Pending: "排队中", Running: "执行中", Success: "成功", Failed: "失败",
+    Stopped: "已停止", Cancelled: "已取消", Canceled: "已取消", Replaced: "已替换"
+  };
+  var ACTIVE = { Pending: 1, Running: 1 };
+  var POLL_MS = 8000, POLL_MAX_MS = 20 * 60 * 1000;
+  var tasks = {};      // task_id -> task
+  var pollers = {};    // task_id -> {timer, start}
+
+  function store(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} }
+  function load(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  function show(el, text, ok) {
+    el.textContent = text;
+    el.className = "msg show " + (ok ? "ok" : "err");
+  }
+  function hide(el) { el.className = "msg"; }
+
+  function cdkey() { return $("cdkey").value.trim(); }
+
+  async function api(body) {
+    body.cdkey = cdkey();
+    var res, data;
+    try {
+      res = await fetch("/api/gateway", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+    } catch (e) {
+      var err = new Error("网络错误，请检查连接后重试"); err.network = true; throw err;
+    }
+    try { data = await res.json(); } catch (e) { data = null; }
+    if (!data || data.success !== true) {
+      var e2 = new Error((data && data.message) || ("请求失败（HTTP " + res.status + "）"));
+      e2.status = res.status; throw e2;
+    }
+    return data;
+  }
+
+  function validKey() {
+    var k = cdkey();
+    if (!/^GMA-/.test(k)) { show($("msg1"), "请输入以 GMA- 开头的卡密"); return false; }
+    return true;
+  }
+
+  async function checkBalance(silent) {
+    if (!validKey()) return;
+    var btn = $("btnCheck");
+    if (!silent) { btn.disabled = true; btn.innerHTML = '<span class="spin"></span>'; }
+    try {
+      var d = await api({ action: "get_balance" });
+      $("remain").textContent = d.remaining_uses;
+      $("total").textContent = d.total_uses;
+      $("balanceBox").classList.remove("hidden");
+      hide($("msg1"));
+      store("cdkey", cdkey());
+      if (!silent) await loadTasks();
+    } catch (e) {
+      $("balanceBox").classList.add("hidden");
+      show($("msg1"), e.message);
+    } finally {
+      btn.disabled = false; btn.textContent = "查询";
+    }
+  }
+
+  async function loadTasks() {
+    if (!/^GMA-/.test(cdkey())) return;
+    try {
+      var d = await api({ action: "get_my_tasks" });
+      tasks = {};
+      (d.data || []).forEach(function (t) { tasks[t.task_id] = t; });
+      Object.keys(tasks).forEach(function (id) { if (ACTIVE[tasks[id].status]) startPoll(id); });
+      render();
+    } catch (e) {
+      $("tasks").innerHTML = '<div class="empty">' + esc(e.message) + "</div>";
+    }
+  }
+
+  function render() {
+    var ids = Object.keys(tasks).sort(function (a, b) {
+      return String(tasks[b].created_at || "9").localeCompare(String(tasks[a].created_at || "9"));
+    });
+    if (!ids.length) { $("tasks").innerHTML = '<div class="empty">暂无任务</div>'; return; }
+    $("tasks").innerHTML = ids.map(function (id) {
+      var t = tasks[id], st = t.status || "Pending";
+      var meta = [];
+      if (t.created_at) meta.push("提交 " + esc(t.created_at));
+      if (t.completed_at) meta.push("完成 " + esc(t.completed_at));
+      if (st === "Pending" && (t.queue_count != null || t.queue_wait_text))
+        meta.push("前方 " + esc(t.queue_count != null ? t.queue_count : "?") + " 人" + (t.queue_wait_text ? "，" + esc(t.queue_wait_text) : ""));
+      if (pollers[id]) meta.push('<span class="spin"></span> 自动刷新中');
+      return '<div class="task">' +
+        '<div class="task-top"><span class="tid">' + esc(id) + '</span>' +
+        '<span style="display:flex;gap:8px;align-items:center">' +
+        (st === "Pending" ? '<button class="danger" data-cancel="' + esc(id) + '">取消排队</button>' : "") +
+        '<span class="badge s-' + esc(st) + '">' + esc(STATUS_TEXT[st] || st) + "</span></span></div>" +
+        (t.message ? '<div class="tmsg">' + esc(t.message) + "</div>" : "") +
+        (t.hint ? '<div class="tmsg" style="color:var(--warn)">建议：' + esc(t.hint) + "</div>" : "") +
+        (meta.length ? '<div class="meta">' + meta.join(" · ") + "</div>" : "") +
+        "</div>";
+    }).join("");
+  }
+
+  function startPoll(id) {
+    if (pollers[id]) return;
+    pollers[id] = { start: Date.now(), timer: null };
+    var tick = async function () {
+      var p = pollers[id]; if (!p) return;
+      try {
+        var d = await api({ action: "get_status", task_id: id });
+        var cur = tasks[id] || { task_id: id };
+        cur.status = d.data.status;
+        cur.message = d.data.message;
+        cur.hint = d.data.hint;
+        tasks[id] = cur;
+      } catch (e) { /* 临时错误，下次再试 */ }
+      var st = tasks[id] && tasks[id].status;
+      if (!ACTIVE[st] || Date.now() - p.start > POLL_MAX_MS) {
+        delete pollers[id];
+        if (ACTIVE[st]) tasks[id].message = "任务耗时较长，已停止自动刷新，请稍后手动刷新查看";
+        else checkBalance(true);
+      } else {
+        p.timer = setTimeout(tick, POLL_MS);
+      }
+      render();
+    };
+    pollers[id].timer = setTimeout(tick, 1500);
+  }
+
+  function stopAllPolls() {
+    Object.keys(pollers).forEach(function (id) { clearTimeout(pollers[id].timer); });
+    pollers = {};
+  }
+
+  async function submit(ev) {
+    ev.preventDefault();
+    if (!validKey()) { $("cdkey").focus(); return; }
+    var email = $("email").value.trim();
+    var password = $("password").value;
+    var twofa = $("twofa").value.replace(/\s+/g, "");
+    var msg = $("msg2");
+    var isTotp = /^[A-Z2-7]{16,}=*$/i.test(twofa);
+    var isCodes = twofa.split(",").filter(function (c) { return /^\d{8}$/.test(c); }).length >= 3 &&
+                  twofa.split(",").every(function (c) { return /^\d{8}$/.test(c); });
+    if (!isTotp && !isCodes) { show(msg, "2FA 格式不正确：需要 ≥16 位 Base32 密钥，或至少 3 组 8 位备用码（英文逗号分隔）"); return; }
+    if (!confirm("确认为 " + email + " 开通？将消耗 1 点。")) return;
+
+    var btn = $("btnSubmit");
+    btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 提交中…';
+    hide(msg);
+    try {
+      var d = await api({ action: "submit_task", email: email, password: password, twofa: twofa, task_type: "sub3" });
+      var info = (d.message || "提交成功") + "，任务号 " + d.task_id;
+      if (d.queue_count != null) info += "，前方 " + d.queue_count + " 人";
+      if (d.queue_wait_text) info += "（" + d.queue_wait_text + "）";
+      show(msg, info, true);
+      $("password").value = ""; $("twofa").value = "";
+      tasks[d.task_id] = { task_id: d.task_id, status: "Pending", queue_count: d.queue_count, queue_wait_text: d.queue_wait_text,
+                           created_at: new Date().toLocaleString("sv-SE") };
+      render(); startPoll(d.task_id);
+      checkBalance(true);
+    } catch (e) {
+      if (e.network || e.status === 502 || e.status === 504 || (e.status >= 500)) {
+        show(msg, "请求超时或服务异常，任务可能已提交。请勿重复提交，正在为你刷新任务列表…");
+        setTimeout(function () { loadTasks(); checkBalance(true); }, 3000);
+      } else {
+        show(msg, e.message);
+      }
+    } finally {
+      btn.disabled = false; btn.textContent = "提交开通（消耗 1 点）";
+    }
+  }
+
+  async function cancel(id) {
+    if (!confirm("取消排队 " + id + "？点数将退还。")) return;
+    try {
+      var d = await api({ action: "cancel_task", task_id: id });
+      if (pollers[id]) { clearTimeout(pollers[id].timer); delete pollers[id]; }
+      tasks[id].status = "Cancelled";
+      tasks[id].message = d.message || "已取消";
+      render(); checkBalance(true);
+    } catch (e) { alert(e.message); }
+  }
+
+  $("btnCheck").onclick = function () { stopAllPolls(); checkBalance(false); };
+  $("cdkey").addEventListener("keydown", function (e) { if (e.key === "Enter") $("btnCheck").click(); });
+  $("btnRefresh").onclick = function () { if (validKey()) { stopAllPolls(); loadTasks(); checkBalance(true); } };
+  $("form").addEventListener("submit", submit);
+  $("tasks").addEventListener("click", function (e) {
+    var id = e.target.getAttribute && e.target.getAttribute("data-cancel");
+    if (id) cancel(id);
+  });
+
+  var saved = new URLSearchParams(location.search).get("key") || load("cdkey");
+  if (saved) { $("cdkey").value = saved; checkBalance(false); }
+})();
+</script>
+</body>
+</html>

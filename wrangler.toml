@@ -1,0 +1,15 @@
+name = "gemini-recharge"
+main = "src/worker.js"
+compatibility_date = "2025-09-01"
+
+# 静态页面（public/index.html）由 Workers Static Assets 提供
+[assets]
+directory = "./public"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+
+[vars]
+UPSTREAM = "https://ai.nbvil.com/api/gateway"
+
+# API Key 不要写在这里，用下面的命令设置为加密变量：
+#   npx wrangler secret put API_KEY
