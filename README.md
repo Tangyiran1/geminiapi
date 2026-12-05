@@ -33,5 +33,5 @@ wrangler dev
 - 代理只允许 5 个 action，并只透传文档规定的字段；拒绝跨站请求。
 - 提交遇到 5xx/超时不会自动重试，而是提示用户并刷新任务列表，避免重复扣点。
 - 轮询间隔 8 秒，最长 20 分钟。
-- 卡密会保存在浏览器 localStorage，也支持 `?key=GMA-xxx` 直接带入。
+- 卡密会保存在浏览器 localStorage，也支持 `?key=你的卡密` 直接带入。
 - 建议在 Cloudflare 后台为 `/api/*` 加一条速率限制规则（WAF → Rate limiting）。

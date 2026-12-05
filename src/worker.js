@@ -9,7 +9,8 @@ const ALLOWED = {
   cancel_task: ["task_id"],
 };
 
-const CDKEY_RE = /^GMA-[A-Za-z0-9-]{4,64}$/;
+// 卡密：6–128 位、不含空白字符；是否有效由上游判断
+const CDKEY_RE = /^\S{6,128}$/;
 const TASK_RE = /^TK-[A-Za-z0-9-]{1,64}$/;
 const MAX_BODY = 8 * 1024;
 
@@ -55,7 +56,7 @@ async function handleGateway(request, env) {
   if (!Object.hasOwn(ALLOWED, action)) return fail("不支持的操作");
 
   const cdkey = typeof body.cdkey === "string" ? body.cdkey.trim() : "";
-  if (!CDKEY_RE.test(cdkey)) return fail("卡密格式不正确（应以 GMA- 开头）");
+  if (!CDKEY_RE.test(cdkey)) return fail("卡密格式不正确（6–128 位，不能包含空格）");
 
   // 只透传白名单字段
   const out = { action, cdkey };

@@ -65,10 +65,10 @@ button:disabled{opacity:.5;cursor:not-allowed}
   <div class="card">
     <h2><span class="step">1</span>验证卡密</h2>
     <div class="row">
-      <input id="cdkey" placeholder="GMA-XXXXXXXX" autocomplete="off" spellcheck="false">
+      <input id="cdkey" placeholder="请输入卡密" autocomplete="off" spellcheck="false">
       <button id="btnCheck">查询</button>
     </div>
-    <div class="hint">卡密区分大小写，等同余额，请勿泄露。</div>
+    <div class="hint">卡密等同余额，请勿泄露。</div>
     <div id="balanceBox" class="balance hidden">
       <div class="stat"><b id="remain">-</b><span>剩余点数</span></div>
       <div class="stat"><b id="total">-</b><span>总点数</span></div>
@@ -153,7 +153,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 
   function validKey() {
     var k = cdkey();
-    if (!/^GMA-/.test(k)) { show($("msg1"), "请输入以 GMA- 开头的卡密"); return false; }
+    if (!/^\S{6,128}$/.test(k)) { show($("msg1"), "卡密为 6–128 位，不能包含空格"); return false; }
     return true;
   }
 
@@ -178,7 +178,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
   }
 
   async function loadTasks() {
-    if (!/^GMA-/.test(cdkey())) return;
+    if (!/^\S{6,128}$/.test(cdkey())) return;
     try {
       var d = await api({ action: "get_my_tasks" });
       tasks = {};
