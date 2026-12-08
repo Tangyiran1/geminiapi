@@ -74,30 +74,66 @@ async function handleGateway(request, env) {
     out.task_type = "sub3";
   }
 
-  let upstream;
-  try {
-    upstream = await fetch(env.UPSTREAM || "https://ai.nbvil.com/api/gateway", {
-      method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify(out),
-    });
-  } catch {
-    return fail("上游连接失败，请稍后重试", 502);
+  const primary = env.UPSTREAM || DEFAULT_PRIMARY;
+  const backup = env.UPSTREAM_BACKUP === undefined ? DEFAULT_BACKUP : env.UPSTREAM_BACKUP;
+
+  let r = await callUpstream(primary, apiKey, out);
+  if (!r.ok && backup && backup !== primary && canFailover(action, r)) {
+    r = await callUpstream(backup, apiKey, out);
   }
 
-  const text = await upstream.text();
+  if (!r.ok) {
+    if (action === "submit_task" && r.ambiguous) {
+      return fail("提交结果未确认，任务可能已受理并扣点。请勿重复提交，先刷新任务列表确认。", 504);
+    }
+    return fail(r.message, r.status);
+  }
+  // 401 是本站 API Key 问题，不要把细节暴露给用户
+  if (r.status === 401) return fail("服务配置错误，请联系管理员", 500);
+  return json(r.data, r.status);
+}
+
+const DEFAULT_PRIMARY = "https://ai.nbvil.com/api/gateway";
+const DEFAULT_BACKUP = "https://ai.nbvil.dpdns.org/api/gateway";
+const UPSTREAM_TIMEOUT_MS = 20000; // 上游自身 18 秒超时返回 504，这里稍留余量
+
+// 调一次上游。ok=true 表示拿到了 JSON 业务结果（不论 success 真假）。
+// 失败时 ambiguous=true 表示请求可能已被上游处理（对 submit_task 不能直接重试）。
+async function callUpstream(url, apiKey, payload) {
+  let res;
+  try {
+    res = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json", authorization: `Bearer ${apiKey}` },
+      body: JSON.stringify(payload),
+      redirect: "manual", // 文档要求不要依赖跳转（跳转会丢 Authorization / POST 变 GET）
+      signal: AbortSignal.timeout(UPSTREAM_TIMEOUT_MS),
+    });
+  } catch (e) {
+    const timeout = e && (e.name === "TimeoutError" || e.name === "AbortError");
+    return { ok: false, status: timeout ? 504 : 502, ambiguous: true,
+             message: timeout ? "上游响应超时，请稍后重试" : "上游连接失败，请稍后重试" };
+  }
+  const text = await res.text().catch(() => "");
   let data;
   try {
     data = JSON.parse(text);
   } catch {
-    return fail(`上游返回异常（HTTP ${upstream.status}）`, upstream.status >= 500 ? upstream.status : 502);
+    data = null;
   }
-  // 401 是本站 API Key 问题，不要把细节暴露给用户
-  if (upstream.status === 401) return fail("服务配置错误，请联系管理员", 500);
-  return json(data, upstream.status);
+  if (data && typeof data === "object" && ![502, 503, 504].includes(res.status)) {
+    return { ok: true, status: res.status, data };
+  }
+  // 503 = 服务未配置/未启用，请求未被受理；其余 5xx、跳转、非 JSON 都可能已受理
+  return { ok: false, status: res.status >= 500 ? res.status : 502, ambiguous: res.status !== 503,
+           message: (data && data.message) || `上游返回异常（HTTP ${res.status}），请稍后重试` };
+}
+
+// 文档：连接失败/超时、非 JSON、502/503/504 时可改用备用地址。
+// submit_task 只有在确定未被受理（503）时才切换，避免重复扣点。
+function canFailover(action, r) {
+  if (action === "submit_task") return !r.ambiguous;
+  return true;
 }
 
 export default {

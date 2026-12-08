@@ -110,7 +110,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
     Stopped: "已停止", Cancelled: "已取消", Canceled: "已取消", Replaced: "已替换"
   };
   var ACTIVE = { Pending: 1, Running: 1 };
-  var POLL_MS = 8000, POLL_MAX_MS = 20 * 60 * 1000;
+  var POLL_MS = 30000, POLL_PENDING_MS = 60000, POLL_MAX_MS = 20 * 60 * 1000; // 文档：≥30 秒，排队中可放宽到 1 分钟
   var tasks = {};      // task_id -> task
   var pollers = {};    // task_id -> {timer, start}
 
@@ -234,7 +234,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
         if (ACTIVE[st]) tasks[id].message = "任务耗时较长，已停止自动刷新，请稍后手动刷新查看";
         else checkBalance(true);
       } else {
-        p.timer = setTimeout(tick, POLL_MS);
+        p.timer = setTimeout(tick, st === "Pending" ? POLL_PENDING_MS : POLL_MS);
       }
       render();
     };

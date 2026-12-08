@@ -12,6 +12,8 @@ run_worker_first = ["/api/*"]
 
 [vars]
 UPSTREAM = "https://ai.nbvil.com/api/gateway"
+# 备用地址：主地址连接失败/超时/非 JSON/502/503/504 时自动切换；设为空字符串可关闭
+UPSTREAM_BACKUP = "https://ai.nbvil.dpdns.org/api/gateway"
 
 # API Key 不要写在这里，用下面的命令设置为加密变量：
 #   npx wrangler secret put API_KEY
